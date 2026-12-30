@@ -140,7 +140,7 @@ helm upgrade --install ado-hierarchy-viewer \
 
 - PAT/bearer tokens are forwarded per-request via `X-Ado-PAT` header; never stored server-side
 - On-prem ADO Server with a company certificate authority: mount its PEM file in the BFF and set `NODE_EXTRA_CA_CERTS` to it. Certificates are always verified.
-- Cache keys exclude PAT; cached values contain only ADO response data (no credentials)
+- Cached data is kept per caller (the key includes a hash of the token); cached values contain no credentials
 - Optional `BFF_API_KEY` (>=16 chars) with constant-time comparison protects the BFF in containerized mode
 
 ## CI/CD
