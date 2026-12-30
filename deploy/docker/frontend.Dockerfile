@@ -17,7 +17,7 @@ ARG VITE_BFF_BASE_URL=BACKEND-URL-PLACEHOLDER-Bff
 ENV VITE_BFF_BASE_URL=${VITE_BFF_BASE_URL}
 RUN npm run build
 
-FROM nginx:alpine AS runtime
+FROM nginx:1.30-alpine AS runtime
 RUN rm -rf /usr/share/nginx/html/*
 COPY --from=builder /app/frontend/ado-extension/dist /usr/share/nginx/html
 COPY --from=builder /app/frontend/ado-extension/vss-extension.json /opt/ado-extension/vss-extension.json
