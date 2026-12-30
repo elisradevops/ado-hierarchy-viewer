@@ -117,7 +117,7 @@ export async function fetchQueryRootIds(
   queryId: string,
   bypassCache = false
 ): Promise<QueryRootsResult> {
-  const key = cacheKey(orgUrl, project, 'query', queryId);
+  const key = cacheKey(client.callerKey, orgUrl, project, 'query', queryId);
   if (!bypassCache) {
     const cached = cacheGet<QueryRootsResult>(key);
     if (cached) return cached;
@@ -203,7 +203,7 @@ export async function fetchLinks(
   bypassCache = false
 ): Promise<WorkItemRelation[]> {
   const key = cacheKeyFromParts(
-    [orgUrl, project, [...relationTypes].sort().join(',')],
+    [client.callerKey, orgUrl, project, [...relationTypes].sort().join(',')],
     sourceIds ? [...sourceIds].sort((a, b) => a - b) : []
   );
   if (!bypassCache) {
@@ -274,7 +274,7 @@ export async function fetchWorkItems(
 
   const sortedIds = [...ids].sort((a, b) => a - b);
   // Use streaming hash helper to avoid building a ~60KB intermediate string for 10k ids
-  const key = cacheKeyFromParts([orgUrl, project, fields.join(',')], sortedIds);
+  const key = cacheKeyFromParts([client.callerKey, orgUrl, project, fields.join(',')], sortedIds);
   if (!bypassCache) {
     const cached = cacheGet<WorkItem[]>(key);
     if (cached) return cached;

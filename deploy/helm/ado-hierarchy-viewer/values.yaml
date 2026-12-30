@@ -21,6 +21,8 @@ bff:
     cacheTtlMs: "30000"
     logLevel: info
     corsAllowedOrigins: ""
+    # REQUIRED. Azure DevOps collections the backend may call, comma separated. Empty refuses every request.
+    adoAllowedOrgUrls: ""
   secret:
     bffApiKey: ""   # set in values-prod.yaml via kubectl secret or vault
 

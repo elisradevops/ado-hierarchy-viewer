@@ -12,7 +12,9 @@ const mockedCacheGet = cache.cacheGet as jest.MockedFunction<typeof cache.cacheG
 const mockedCacheSet = cache.cacheSet as jest.MockedFunction<typeof cache.cacheSet>;
 
 function makeClient(): AdoClient {
-  return new MockedAdoClient('dummy-token');
+  const client = new MockedAdoClient('dummy-token');
+  Object.defineProperty(client, 'callerKey', { value: 'caller', configurable: true });
+  return client;
 }
 
 beforeEach(() => {

@@ -9,3 +9,4 @@ data:
   CACHE_TTL_MS: {{ .Values.bff.config.cacheTtlMs | quote }}
   LOG_LEVEL: {{ .Values.bff.config.logLevel | quote }}
   CORS_ALLOWED_ORIGINS: {{ .Values.bff.config.corsAllowedOrigins | quote }}
+  ADO_ALLOWED_ORG_URLS: {{ .Values.bff.config.adoAllowedOrgUrls | quote }}

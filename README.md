@@ -125,9 +125,10 @@ helm upgrade --install ado-hierarchy-viewer \
 |---|---|---|
 | `PORT` | 8080 | Listen port |
 | `CORS_ALLOWED_ORIGINS` | (all) | Comma-separated origins |
+| `ADO_ALLOWED_ORG_URLS` | (none: every request is refused) | **Required.** Azure DevOps collections the backend may call, comma-separated. A company certificate authority is added with `NODE_EXTRA_CA_CERTS`. |
 | `ADO_API_VERSION` | 7.1 | ADO REST API version (fallback: 5.1, none) |
 | `ADO_REQUEST_TIMEOUT_MS` | 30000 | ADO call timeout |
-| `CACHE_TTL_MS` | 30000 | Short-TTL in-memory cache (PAT excluded from keys) |
+| `CACHE_TTL_MS` | 30000 | Short-TTL in-memory cache, kept separately for each caller |
 | `BFF_API_KEY` | (none) | Optional >=16-char API key for `X-Api-Key` header |
 | `LOG_LEVEL` | info | pino log level |
 

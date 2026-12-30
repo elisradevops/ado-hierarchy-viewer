@@ -29,6 +29,9 @@ const ADO_HEADERS = {
   'x-ado-pat': 'test-pat-token',
 };
 
+// Only listed servers are called (allowedOrgUrl.ts).
+process.env.ADO_ALLOWED_ORG_URLS = 'https://ado.example.com';
+
 describe('MetadataController', () => {
   let app: ReturnType<typeof createApp>;
 

@@ -6,12 +6,18 @@ import http from 'http';
 import https from 'https';
 import { config } from '../config';
 import { logger } from '../utils/logger';
+import { sha256 } from '../utils/hash';
 
 export class AdoClient {
   private readonly axiosInstance: AxiosInstance;
 
   constructor(private readonly token: string) {
     this.axiosInstance = this.createInstance();
+  }
+
+  /** Who is calling, for cache keys: cached data must never be served to someone else. */
+  get callerKey(): string {
+    return sha256(this.token);
   }
 
   async get<T>(url: string, apiVersion?: string): Promise<T> {
@@ -54,12 +60,13 @@ export class AdoClient {
       keepAlive: true,
       maxSockets: config.ADO_MAX_SOCKETS,
       keepAliveMsecs: 300000,
-      rejectUnauthorized: false, // intentional: on-prem ADO Server may use self-signed certs
     });
 
     return axios.create({
       httpAgent,
       httpsAgent,
+      // A redirect would carry the token to wherever the server points.
+      maxRedirects: 0,
       timeout: config.ADO_REQUEST_TIMEOUT_MS,
     });
   }
@@ -128,6 +135,7 @@ export class AdoClient {
           continue;
         }
 
+        this.stripSecrets(err);
         this.logError(err);
         throw err;
       }
@@ -156,6 +164,17 @@ export class AdoClient {
     }
 
     return false;
+  }
+
+  /** An Axios error carries the request, token included, and callers log errors whole. */
+  private stripSecrets(err: unknown): void {
+    if (!axios.isAxiosError(err)) return;
+    delete err.config;
+    delete err.request;
+    if (err.response) {
+      delete (err.response as Partial<typeof err.response>).config;
+      delete err.response.request;
+    }
   }
 
   private logError(err: unknown): void {

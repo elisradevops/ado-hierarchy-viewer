@@ -2,7 +2,7 @@ import type { Request, Response, NextFunction } from 'express';
 import { AdoClient } from '../services/AdoClient';
 import { extractCreds } from '../middleware/creds';
 import { cacheGet, cacheSet } from '../services/cache';
-import { cacheKey } from '../utils/hash';
+import { cacheKey, sha256 } from '../utils/hash';
 import { logger } from '../utils/logger';
 
 interface RelationTypeEntry {
@@ -84,7 +84,7 @@ export async function getRelationTypes(req: Request, res: Response, next: NextFu
     return;
   }
 
-  const key = cacheKey(creds.orgUrl, 'relation-types');
+  const key = cacheKey(sha256(creds.token), creds.orgUrl, 'relation-types');
   const cached = cacheGet<{ value: RelationTypeEntry[] }>(key);
   if (cached) {
     res.json(cached);
@@ -124,7 +124,7 @@ export async function getWorkItemTypeMeta(req: Request, res: Response, next: Nex
     return;
   }
 
-  const key = cacheKey(creds.orgUrl, project, 'work-item-type-meta');
+  const key = cacheKey(sha256(creds.token), creds.orgUrl, project, 'work-item-type-meta');
   const cached = cacheGet<WorkItemTypeMeta>(key);
   if (cached) { res.json(cached); return; }
 
@@ -216,14 +216,15 @@ function isFolderEntry(entry: AzureQueryEntry): boolean {
 async function fillTruncatedFolders(
   client: AdoClient,
   entry: AzureQueryEntry,
+  queriesUrl: string,
   visited: Set<string> = new Set()
 ): Promise<void> {
   if (!isFolderEntry(entry) || visited.has(entry.id)) return;
   visited.add(entry.id);
 
-  if (entry.hasChildren && (!entry.children || entry.children.length === 0) && entry.url) {
+  if (entry.hasChildren && (!entry.children || entry.children.length === 0)) {
     try {
-      const refreshed = await client.get<AzureQueryEntry>(`${entry.url}?$depth=2&$expand=all&api-version=7.1`);
+      const refreshed = await client.get<AzureQueryEntry>(`${queriesUrl}/${encodeURIComponent(entry.id)}?$depth=2&$expand=all&api-version=7.1`);
       entry.children = refreshed.children;
     } catch (err) {
       logger.warn(`fillTruncatedFolders: re-fetch failed for folder ${entry.id}, leaving childless`, { err });
@@ -232,7 +233,7 @@ async function fillTruncatedFolders(
   }
 
   if (entry.children && entry.children.length > 0) {
-    await Promise.all(entry.children.map(child => fillTruncatedFolders(client, child, visited)));
+    await Promise.all(entry.children.map(child => fillTruncatedFolders(client, child, queriesUrl, visited)));
   }
 }
 
@@ -262,7 +263,7 @@ export async function getQueries(req: Request, res: Response, next: NextFunction
     return;
   }
 
-  const key = cacheKey(creds.orgUrl, project, 'queries');
+  const key = cacheKey(sha256(creds.token), creds.orgUrl, project, 'queries');
   const cached = cacheGet<QueryTreeNode[]>(key);
   if (cached) { res.json(cached); return; }
 
@@ -289,11 +290,11 @@ export async function getQueries(req: Request, res: Response, next: NextFunction
 
     const roots: QueryTreeNode[] = [];
     if (myQueriesResult.status === 'fulfilled') {
-      await fillTruncatedFolders(client, myQueriesResult.value);
+      await fillTruncatedFolders(client, myQueriesResult.value, baseUrl);
       roots.push(mapQueryEntry(myQueriesResult.value));
     }
     if (sharedQueriesResult.status === 'fulfilled') {
-      await fillTruncatedFolders(client, sharedQueriesResult.value);
+      await fillTruncatedFolders(client, sharedQueriesResult.value, baseUrl);
       roots.push(mapQueryEntry(sharedQueriesResult.value));
     }
 
@@ -311,7 +312,7 @@ export async function getProjects(req: Request, res: Response, next: NextFunctio
     return;
   }
 
-  const key = cacheKey(creds.orgUrl, 'projects');
+  const key = cacheKey(sha256(creds.token), creds.orgUrl, 'projects');
   const cached = cacheGet<{ value: ProjectEntry[] }>(key);
   if (cached) {
     res.json(cached);

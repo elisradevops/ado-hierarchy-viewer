@@ -5,6 +5,7 @@ import expressWinston from 'express-winston';
 import { config } from './config';
 import { logger } from './utils/logger';
 import { apiKeyMiddleware } from './middleware/apiKey';
+import { enforceAllowedOrgUrl } from './middleware/allowedOrgUrl';
 import { errorHandler } from './middleware/errorHandler';
 import { hierarchyRouter } from './routes/hierarchyRoutes';
 import { getHealth } from './controllers/HealthController';
@@ -37,8 +38,10 @@ export function createApp(): express.Express {
     msg: 'HTTP {{req.method}} {{req.url}} {{res.statusCode}} {{res.responseTime}}ms',
     colorize: process.env.NODE_ENV !== 'production',
     ignoredRoutes: ['/api/health'],
+    headerBlacklist: ['x-ado-pat', 'x-api-key', 'authorization', 'cookie'],
   }));
   app.use(apiKeyMiddleware);
+  app.use(enforceAllowedOrgUrl);
 
   // Health check (no creds required)
   app.get('/api/health', getHealth);
