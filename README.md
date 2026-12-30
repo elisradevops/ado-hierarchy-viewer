@@ -80,21 +80,28 @@ cd frontend && npm test      # Vitest
 cd bff && npm test           # Jest, with coverage thresholds
 ```
 
-## Extension Packaging
+## Create the VSIX
 
-1. Build the frontend: `cd frontend && npm run build`
-2. Start the frontend container (so we can copy the built dist)
-3. Run: `./frontend/src/deployment/build-extension-from-container.sh <container-id> <bff-url>`
-4. The .vsix is output to `frontend/vsix-out/`
+Both routes run the same script and give the same package.
 
-Or use the VSIX builder image — the frontend build is baked in at image build
-time (from repo root context), so only an output volume is needed at run time:
+**Without Docker** (Node 22; Windows included):
+
 ```bash
-docker build -f frontend/src/deployment/dockerfile.vsix-builder -t vsix-builder .
-docker run --rm -v $(pwd)/frontend/vsix-out:/out vsix-builder
-# Pin the packaged extension version (defaults to a UTC timestamp otherwise):
-docker run --rm -e VERSION=1.2.3 -v $(pwd)/frontend/vsix-out:/out vsix-builder
+npm ci
+BFF_URL=https://<bff> npm run vsix -- --version 1.2.3
 ```
+
+**With Docker:**
+
+```bash
+docker build -f frontend/src/deployment/dockerfile.vsix-builder -t ado-hierarchy-viewer-vsix-builder .
+docker run --rm -e BFF_URL=https://<bff> -e VERSION=1.2.3 -v "$PWD/out:/out" ado-hierarchy-viewer-vsix-builder
+```
+
+**From Azure DevOps Server:** run `azure-pipelines-vsix.yml` by hand and download the `vsix` artifact.
+
+Set `BFF_URL` to the backend the extension calls. Run these from the repo root; the package is in `frontend/ado-extension/out/` or `out/`. Without a version, a date based one is used (`YYYY.MMDD.HHMM`, UTC). An update must have a **higher** version than the installed extension, so if the installed one is date based, stay with dates. In PowerShell, set the setting first with `$env:NAME = "value"`. `vsix-build-info.txt`, next to the package, records what went into it.
+
 
 ## Kubernetes Deployment
 

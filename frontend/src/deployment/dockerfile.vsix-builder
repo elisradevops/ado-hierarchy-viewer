@@ -1,55 +1,40 @@
-# Bakes the frontend build into the image at build time (matches the working
-# pattern in azure-devops-extension-cascading-picklist and
-# vsts-extension-multivalue-control's Dockerfile.vsix-builder) — NOT the
-# runtime-mounted-dist approach this file used before, which required a Helm
-# job to mount /work/dist + /work/vss-extension.json that nothing supplied.
-# Only /out needs mounting when running this image.
-FROM node:22-slim AS builder
+# Makes the Hierarchy Viewer VSIX. The web build is baked in. From the repo root:
+#   docker build -f frontend/src/deployment/dockerfile.vsix-builder -t ado-hierarchy-viewer-vsix-builder .
+#   docker run --rm [-e BFF_URL=https://<bff>] [-e VERSION=1.2.3] -v "$PWD/out:/out" ado-hierarchy-viewer-vsix-builder
+ARG NODE_IMAGE=node:22-slim
 
+FROM ${NODE_IMAGE} AS build
 WORKDIR /app
-
-# query-match-core is a file: dependency of frontend — copy+install the whole
-# workspace so npm ci can resolve it, then build query-match-core before frontend.
+# query-match-core is a file: dependency of frontend, so the whole workspace is installed
 COPY package*.json ./
 COPY frontend/package*.json frontend/
 COPY bff/package*.json bff/
 COPY packages/query-match-core/package*.json packages/query-match-core/
 RUN npm ci
-
 COPY packages/query-match-core packages/query-match-core
 COPY frontend frontend
-RUN npm run build --workspace=packages/query-match-core \
-  && npm run build --workspace=frontend
+RUN npm run build --workspace=packages/query-match-core && npm run build --workspace=frontend \
+  && rm -rf frontend/ado-extension/out frontend/ado-extension/*.vsix
 
-# ---- runtime image ----
-FROM node:22-slim
-# Security updates released since the base image was built
-RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+# tfx-cli is plain JavaScript; installed on its own so the final image needs no npm
+FROM ${NODE_IMAGE} AS tfx
+RUN npm install -g tfx-cli@0.24.2 --prefix /opt/tfx --no-audit --no-fund && npm cache clean --force
 
-ARG VERSION
-ENV VERSION=${VERSION}
-
-RUN apt-get update \
+FROM ${NODE_IMAGE}
+# Security updates released since the base image was built. tfx-cli needs `file` to type the assets.
+RUN apt-get update && apt-get upgrade -y \
   && apt-get install -y --no-install-recommends ca-certificates file \
-  && rm -rf /var/lib/apt/lists/* \
-  && npm install -g tfx-cli
+  && rm -rf /var/lib/apt/lists/*
 # npm is only needed while building, and the copy in the base image carries known vulnerabilities
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
-
-WORKDIR /opt/ado-extension
-
-COPY --from=builder /app/frontend/ado-extension/dist ./dist
-COPY --from=builder /app/frontend/ado-extension/vss-extension.json .
-
-COPY frontend/src/deployment/create-vsix.sh /tmp/deployment/create-vsix.sh
-RUN chmod +x /tmp/deployment/create-vsix.sh
-
-ENV VSIX_ROOT_DIR=/opt/ado-extension
-ENV VSIX_OUT_DIR=/out
+COPY --from=tfx /opt/tfx /opt/tfx
+COPY --from=build /app/frontend/ado-extension /opt/ado-extension
+COPY frontend/scripts/make-vsix.mjs /opt/vsix/make-vsix.mjs
+COPY package.json /opt/vsix/app-package.json
+# Empty VERSION means a date based one
+ARG VERSION=
+ARG APP_COMMIT=
+ENV VERSION=${VERSION} APP_COMMIT=${APP_COMMIT} VSIX_ROOT_DIR=/opt/ado-extension VSIX_OUT_DIR=/out \
+  TFX_CLI_JS=/opt/tfx/lib/node_modules/tfx-cli/_build/tfx-cli.js
 RUN mkdir -p /out
-
-# Mount /out when running to receive the .vsix file:
-#   docker run --rm -v $(pwd)/out:/out elisradevops/ado-hierarchy-viewer-vsix-builder
-# Set VERSION to override the manifest version:
-#   docker run --rm -e VERSION=1.2.3 -v $(pwd)/out:/out elisradevops/ado-hierarchy-viewer-vsix-builder
-ENTRYPOINT ["/bin/sh", "/tmp/deployment/create-vsix.sh"]
+ENTRYPOINT ["node", "/opt/vsix/make-vsix.mjs", "--skip-build"]

@@ -102,26 +102,12 @@ stages:
           - task: NodeTool@0
             inputs:
               versionSpec: '22.x'
-          - script: npm install -g tfx-cli
-            displayName: Install tfx-cli
-          - script: |
-              cd ado-hierarchy-viewer/frontend
-              npm ci
-              npm run build
-              node scripts/copy-ado-assets.mjs
-            displayName: Build frontend assets
-          - script: |
-              cd ado-hierarchy-viewer/frontend/src/deployment
-              chmod +x create-vsix.sh
-              MANIFEST_PATH=../../ado-extension/vss-extension.json
-              ROOT_DIR=../../ado-extension
-              OUT_DIR=../../vsix-out
-              mkdir -p $OUT_DIR
-              ./create-vsix.sh "$MANIFEST_PATH" "$ROOT_DIR" "$OUT_DIR"
+          - script: npm ci && npm run vsix -- --out "$(Build.ArtifactStagingDirectory)"
+            workingDirectory: $(System.DefaultWorkingDirectory)/ado-hierarchy-viewer
             displayName: Create VSIX
           - task: PublishBuildArtifacts@1
             inputs:
-              pathToPublish: ado-hierarchy-viewer/frontend/vsix-out
+              pathToPublish: $(Build.ArtifactStagingDirectory)
               artifactName: vsix
 
   - stage: Deploy

@@ -1,0 +1,30 @@
+# Creates the Hierarchy Viewer Azure DevOps extension.
+# Run by hand; download the .vsix from the build's artifacts. The agent needs Node 22.
+# Leave version empty for a date based one. An update must have a higher version than the installed extension.
+# Draft: not yet run on a TFS server.
+trigger: none
+pr: none
+parameters:
+  - name: version
+    type: string
+    default: ''
+  - name: bffUrl
+    type: string
+    default: 'https://<bff-host>'
+pool: '<agent-pool-with-node>'
+steps:
+  - checkout: self
+  - script: npm ci
+    workingDirectory: .
+    displayName: Install packages
+  - script: npm run vsix -- --out "$(Build.ArtifactStagingDirectory)"
+    workingDirectory: .
+    displayName: Create VSIX
+    env:
+      VERSION: '${{ parameters.version }}'
+      APP_COMMIT: '$(Build.SourceVersion)'
+      BFF_URL: '${{ parameters.bffUrl }}'
+  - task: PublishBuildArtifacts@1
+    inputs:
+      pathToPublish: $(Build.ArtifactStagingDirectory)
+      artifactName: vsix

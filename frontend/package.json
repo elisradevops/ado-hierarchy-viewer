@@ -5,10 +5,10 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "package": "npm run build && tfx extension create --manifest-globs vss-extension.json --root ado-extension --output-path ado-extension/out",
     "test": "vitest run",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "package": "npm run build && tfx extension create --manifest-globs vss-extension.json --root ado-extension --output-path ado-extension/out"
   },
   "dependencies": {
     "@ado-hierarchy-viewer/query-match-core": "file:../packages/query-match-core",
@@ -50,7 +50,7 @@
     "jsdom": "^26",
     "requirejs": "^2.3.7",
     "terser": "^5",
-    "tfx-cli": "^0.16.0",
+    "tfx-cli": "0.24.2",
     "tslib": "^2.8.1",
     "typescript": "^5.9",
     "typescript-eslint": "^8",
