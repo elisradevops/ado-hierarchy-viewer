@@ -24,7 +24,18 @@ Three deployment modes from one codebase:
 - Docker (for containers)
 - tfx-cli (for extension packaging): `npm install -g tfx-cli`
 
+## Layout
+
+| Path | Contents |
+|---|---|
+| `frontend/` | the UI and the extension manifest (`ado-extension/`), VSIX scripts (`src/deployment/`) |
+| `bff/` | backend-for-frontend used by the containerized mode |
+| `packages/query-match-core/` | shared query matching logic |
+| `deploy/` | Dockerfiles, Compose file, Helm chart |
+
 ## Local Development
+
+Docker is only needed for the container modes; both dev servers run natively.
 
 ### Setup
 ```bash
@@ -65,8 +76,8 @@ cd bff && npm run build
 ## Tests
 
 ```bash
-cd frontend && npm test      # 71 Vitest tests
-cd bff && npm test           # 68 Jest tests, coverage thresholds
+cd frontend && npm test      # Vitest
+cd bff && npm test           # Jest, with coverage thresholds
 ```
 
 ## Extension Packaging
@@ -133,20 +144,14 @@ helm upgrade --install ado-hierarchy-viewer \
 
 ## CI/CD
 
-### Azure DevOps Pipelines (`azure-pipelines.yml`)
-1. Build & Test (frontend + BFF)
-2. Docker build & push to ACR
-3. VSIX packaging
-4. Helm deploy to dev (auto) / prod (manual approval)
+GitHub Actions (`.github/workflows/`):
 
-### GitHub Actions (`.github/workflows/`)
-- `ci.yml` — on every PR: build/lint/test frontend + BFF, plus a VSIX packaging
-  dry run (catches a broken manifest or packaging failure before merge). Also
-  runnable manually via `workflow_dispatch`.
-- `release.yml` — on push to `main`: auto version-bump, then builds and pushes
-  a reusable `elisradevops/ado-hierarchy-viewer-vsix-builder` Docker image to
-  DockerHub. That image bundles only tfx-cli + packaging scripts, not a
-  frontend build — it expects `dist/` and `vss-extension.json` mounted in at
-  runtime and packages whatever it's given. Actual VSIX generation happens on
-  demand in production (e.g. a Kubernetes Job), not in CI. Also runnable
-  manually via `workflow_dispatch`.
+- `ci.yml`: on pull requests, builds, lints and tests the frontend and BFF, and packages the VSIX as a dry run.
+- `release.yml`: on merge to `main`, bumps the version from the commit messages and pushes `elisradevops/ado-hierarchy-viewer-vsix-builder` to Docker Hub. That image packages the VSIX on demand; CI does not produce the production VSIX. The BFF and frontend images are not published by this workflow.
+
+After the move to Azure DevOps Server, the pipeline there must do the same and push to the JFrog Docker repository with an exact version tag. `azure-pipelines.yml` at the root is an early scaffold (registry placeholder, build-id tags) that was never the real release path: replace it rather than run it.
+
+## Known constraints
+
+- ADO Server 2022.1 caps the query folder `$depth` at 2. Deeper folders are fetched recursively; raising `$depth` breaks every query fetch.
+- Work item type colours are taken from the type icon.
