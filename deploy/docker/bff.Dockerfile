@@ -16,6 +16,8 @@ WORKDIR /app/bff
 RUN npm run build
 
 FROM node:22-slim AS runtime
+# Security updates released since the base image was built
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 ENV NODE_ENV=production
 COPY package*.json ./
@@ -23,6 +25,8 @@ COPY bff/package*.json bff/
 COPY frontend/package*.json frontend/
 COPY packages/query-match-core/package*.json packages/query-match-core/
 RUN npm ci --omit=dev --workspace=bff
+# npm is only needed while building, and the copy in the base image carries known vulnerabilities
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 COPY --from=build /app/packages/query-match-core/dist packages/query-match-core/dist
 WORKDIR /app/bff
 COPY --from=build /app/bff/dist ./dist

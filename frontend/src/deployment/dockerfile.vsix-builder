@@ -23,6 +23,8 @@ RUN npm run build --workspace=packages/query-match-core \
 
 # ---- runtime image ----
 FROM node:22-slim
+# Security updates released since the base image was built
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 
 ARG VERSION
 ENV VERSION=${VERSION}
@@ -31,6 +33,8 @@ RUN apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates file \
   && rm -rf /var/lib/apt/lists/* \
   && npm install -g tfx-cli
+# npm is only needed while building, and the copy in the base image carries known vulnerabilities
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 
 WORKDIR /opt/ado-extension
 

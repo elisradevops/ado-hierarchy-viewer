@@ -18,6 +18,8 @@ ENV VITE_BFF_BASE_URL=${VITE_BFF_BASE_URL}
 RUN npm run build
 
 FROM nginx:1.30-alpine AS runtime
+# Security updates released since the base image was built
+RUN apk upgrade --no-cache
 RUN rm -rf /usr/share/nginx/html/*
 COPY --from=builder /app/frontend/ado-extension/dist /usr/share/nginx/html
 COPY --from=builder /app/frontend/ado-extension/vss-extension.json /opt/ado-extension/vss-extension.json
