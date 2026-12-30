@@ -1,0 +1,27 @@
+# Checks every pull request (from .github/workflows/ci.yml).
+# Attach as a Build Validation policy on main (Azure Repos ignores `pr:` in YAML).
+# The agent needs Node 22 and a Docker engine, with npm pointed at JFrog. Draft: not yet run on a TFS server.
+trigger: none
+variables:
+  - template: vars.yml
+pool: $(agentPool)
+steps:
+  - checkout: self
+  - bash: |
+      npm ci
+    displayName: Install
+  - bash: |
+      npm run build --workspace=packages/query-match-core
+    displayName: Shared package
+  - bash: |
+      npm run lint --workspace=bff && npm run build --workspace=bff && npm test --workspace=bff -- --forceExit
+    displayName: Backend
+  - bash: |
+      npm run lint --workspace=frontend && npm run build --workspace=frontend && npm test --workspace=frontend
+    displayName: Frontend
+  - bash: |
+      VERSION=0.0.0 npm run vsix -- --skip-build --out "$(Agent.TempDirectory)/vsix"
+    displayName: VSIX packaging
+  - bash: |
+      docker build -f frontend/src/deployment/dockerfile.vsix-builder -t vsix-builder:ci .
+    displayName: Builder image (not pushed)
