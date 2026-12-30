@@ -1,20 +1,18 @@
 FROM node:22-slim AS builder
 WORKDIR /app
 
-# Build the shared query-match-core package first — frontend depends on it via a file:
-# reference (deploy/docker/*.Dockerfile build each service standalone, so this isn't
-# a published registry package; it must be built and present on disk before frontend's
-# own `npm install` resolves its dependency tree).
+# Install from the workspace's one lockfile, so the image gets exactly the tested versions.
+COPY package*.json ./
+COPY bff/package*.json bff/
+COPY frontend/package*.json frontend/
 COPY packages/query-match-core/package*.json packages/query-match-core/
-COPY packages/query-match-core/tsconfig.json packages/query-match-core/
-COPY packages/query-match-core/src packages/query-match-core/src
-RUN npm --prefix packages/query-match-core ci || npm --prefix packages/query-match-core install
-RUN npm --prefix packages/query-match-core run build
+RUN npm ci
 
+COPY packages/query-match-core packages/query-match-core
+RUN npm run build --workspace=packages/query-match-core
+
+COPY frontend frontend
 WORKDIR /app/frontend
-COPY frontend/package*.json ./
-RUN npm ci || npm install
-COPY frontend/ ./
 ARG VITE_BFF_BASE_URL=BACKEND-URL-PLACEHOLDER-Bff
 ENV VITE_BFF_BASE_URL=${VITE_BFF_BASE_URL}
 RUN npm run build
